@@ -5,6 +5,7 @@
 #include <iostream>
 #include "ad/ops.hpp"
 #include "ad/debug.hpp"
+#include "ad/nodeops.hpp"
 #include <math.h>
 
 
@@ -12,11 +13,8 @@ namespace ag {
 
 
     Value add(const Value& a, const Value& b){ 
-        Tensor y = a.val() + b.val(); 
-        auto n = std::make_shared<Node>(y, a.node->requires_grad || b.node->requires_grad, Op::Add, "+"); 
-        n->inputs = {a.node, b.node}; 
-        ag::debug::on_node_created(n); 
-        return Value(n); 
+        
+        return Value(nodeadd(a.node, b.node)); 
     }
 
     Value sub(const Value& a, const Value& b){ 
@@ -68,6 +66,14 @@ namespace ag {
     Value fmab(const Value& a, const Value& b, const Value& c){ 
         Tensor y = Tensor::matmul(a.val(), b.val())+c.val(); 
         auto n = std::make_shared<Node>(y, a.node->requires_grad || b.node->requires_grad || c.node->requires_grad, Op::FMA, "fmab"); 
+        n->inputs = {a.node, b.node, c.node}; ag::debug::on_node_created(n); 
+        return Value(n); 
+    }
+
+
+        Value linear(const Value& a, const Value& b, const Value& c){ 
+        Tensor y = Tensor::matmul(a.val(), Tensor::transpose(b.val()))+c.val(); 
+        auto n = std::make_shared<Node>(y, a.node->requires_grad || b.node->requires_grad || c.node->requires_grad, Op::Linear, "linear"); 
         n->inputs = {a.node, b.node, c.node}; ag::debug::on_node_created(n); 
         return Value(n); 
     }
