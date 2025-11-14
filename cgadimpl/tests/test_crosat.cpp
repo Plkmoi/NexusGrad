@@ -21,7 +21,7 @@ int main() {
     const float lr         = 0.001f;
     const int epochs       = 50;
 
-    // 2. --- Build a LLaMA-ish stack of modules ---
+    // 2. --- Build a LLaMA-ish stack of Layers ---
     //
     // Repeated block:
     //   x -> Residual( RMSNorm -> Attention(d_model -> d_model) )
@@ -31,28 +31,28 @@ int main() {
     //     -> RMSNorm
     //     -> Linear(d_model -> num_classes)  // logits
     //
-    std::vector<ag::nn::Module*> layers;
+    std::vector<ag::layer::Layer*> layers;
     layers.reserve(num_layers * 2 + 2);
 
     for (int i = 0; i < num_layers; ++i) {
         // Attention sub-block: x + Attn(RMSNorm(x))
-        layers.push_back(new ag::nn::ResidualBlock({
-            new ag::nn::RMSNorm(),
-            new ag::nn::Attention(d_model, d_model)
+        layers.push_back(new ag::layer::ResidualBlock({
+            new ag::layer::RMSNorm(),
+            new ag::layer::Attention(d_model, d_model, Device::CUDA)
         }));
 
         // MLP / SWIGLU sub-block: x + SWIGLU(RMSNorm(x))
-        layers.push_back(new ag::nn::ResidualBlock({
-            new ag::nn::RMSNorm(),
-            new ag::nn::SWIGLU(d_model, d_model)
+        layers.push_back(new ag::layer::ResidualBlock({
+            new ag::layer::RMSNorm(),
+            new ag::layer::SWIGLU(d_model, d_model, Device::CUDA)
         }));
     }
 
     // Final norm + classification head (logits)
-    layers.push_back(new ag::nn::RMSNorm());
-    layers.push_back(new ag::nn::Linear(d_model, num_classes));
+    layers.push_back(new ag::layer::RMSNorm());
+    layers.push_back(new ag::layer::Linear(d_model, num_classes, Device::CUDA));
 
-    ag::nn::Sequential model(layers);
+    ag::layer::Traverse model(layers);
 
     std::cout << "Model created with " << model.parameters().size()
               << " parameter tensors.\n\n";
@@ -63,7 +63,7 @@ int main() {
     //
     Tensor Xt = Tensor::randn(
         Shape{{B, d_model}},
-        TensorOptions()   // inputs are not trainable
+        TensorOptions().with_device(Device::CUDA)   // inputs are not trainable
     );
     Value X = make_tensor(Xt, "X");
 
@@ -84,13 +84,20 @@ int main() {
     }
     Value Y = make_tensor(Yt, "Y_target");   // one-hot labels
 
-    // 4. --- Training loop with cross-entropy-with-logits ---
-    for (int epoch = 0; epoch < epochs; ++epoch) {
-        // Forward: logits [B, num_classes]
+                ag::disten(Y, Device::CUDA);
+
         Value logits = model(X);
 
         // Your CE-with-logits implementation taking (logits, one_hot_targets)
         Value loss = cross_entropy_with_logits(logits, Y);
+    // 4. --- Training loop with cross-entropy-with-logits ---
+    for (int epoch = 0; epoch < epochs; ++epoch) {
+        // Forward: logits [B, num_classes]
+
+        forward(loss);
+
+        ag::disten(loss, Device::CPU);
+
 
         float loss_value = loss.val().data<float>()[0];
         std::cout << "Epoch " << std::setw(2) << epoch
@@ -98,12 +105,15 @@ int main() {
                   << loss_value << std::endl;
 
         // Backward + update
+
+        ag::disten(loss, Device::CUDA);
+
         model.zero_grad();
         backward(loss);
         ag::SGD(loss, nullptr, lr);
     }
 
-    // 5. --- Cleanup for heap-allocated modules ---
+    // 5. --- Cleanup for heap-allocated Layers ---
     for (auto* layer : model.get_layers()) {
         delete layer;
     }
