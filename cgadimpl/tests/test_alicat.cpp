@@ -90,7 +90,7 @@ int main() {
     const int B            = 32;    // batch size
     const int d_model      = 128;   // model / residual width
     const int num_classes  = 10;    // number of classes (logits dim)
-    const int num_layers   = 2;     // (Attn + SWIGLU) block pairs
+    const int num_layers   = 4;     // (Attn + SWIGLU) block pairs
     const float lr         = 0.001f;
     const int epochs       = 410;
     int vocab_size   = 5000;     // integer tokens 0..19

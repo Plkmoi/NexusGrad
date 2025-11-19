@@ -227,6 +227,12 @@ int main() {
 
     std::cout << "Model created with " << model.parameters().size()
               << " parameter tensors.\n\n";
+
+    // -------------------------------------------
+    // Autoregressive Training Loop
+    // -------------------------------------------
+    for (int epoch = 0; epoch < epochs; ++epoch) {
+        // Create X and Y: shift tokens for autoregressive training
         Tensor X_gpu = X_cpu.to(dev);
         Value X = make_tensor(X_gpu, "tokens");
 
@@ -240,26 +246,13 @@ int main() {
                 yp[i * num_classes + j] = (j == c) ? 1.0f : 0.0f;
         }
 
-
-        Value Y = Value(std::make_shared<Node>(Yt, Op::Leaf, true, "token"));
+        Value Y = make_tensor(Yt, "Y_target");
         ag::disten(Y, dev);
 
-                // Forward pass
+        // Forward pass
         Value logits = model(X);
         Value loss = cross_entropy_with_logits(logits, Y);
         zero_val(loss);
-
-        
-    // -------------------------------------------
-    // Autoregressive Training Loop
-    // -------------------------------------------
-    for (int epoch = 0; epoch < epochs; ++epoch) {
-        // Create X and Y: shift tokens for autoregressive training
-
-
-
-
-forward(loss);
 
         // Training loop with cross-entropy
         forward(loss);
@@ -272,11 +265,13 @@ forward(loss);
         ag::disten(loss, dev);
 
         // Backward pass and optimization
-        zero_grad(loss);
+        zero_grad(logits);
         backward(loss);
         ag::SGD(loss, nullptr, lr);
     }
 
+
+    
     // -----------------------------
     // Autoregressive Generation
     // -----------------------------
@@ -284,7 +279,7 @@ forward(loss);
     std::cout << "--- GENERATING TEXT ---\n";
     std::cout << "========================================\n\n";
 
-    int start_token = (int)'T';  // Start token (e.g., space)
+    int start_token = 32;  // Start token (e.g., space)
     int token = start_token;
     std::string generated;
     bool printed_debug = false;
@@ -322,6 +317,6 @@ forward(loss);
 
     std::cout << "\n✅ Tiny LLaMA-style autoregressive training finished.\n";
     return 0;
-} 
+}
 
 
