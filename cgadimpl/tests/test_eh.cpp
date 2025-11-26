@@ -34,10 +34,13 @@ void test_att( int H, int B, int S, int D)
     auto batch = B;
     auto out_features = D;
 
-        float scale = sqrtf(0.02f / in_features);
-    Tensor wq = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
-    Tensor wk = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
-    Tensor wv = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
+            auto param_opts = OwnTensor::TensorOptions().with_device(Device::CPU).with_req_grad(true);
+
+
+        float scale = sqrtf(0.02f / out_features);
+    Tensor wq = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, param_opts) * scale;
+    Tensor wk = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, param_opts) * scale;
+    Tensor wv = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, param_opts) * scale;
 
     auto Q = make_tensor(wq, "q");
     auto K = make_tensor(wk, "k");
@@ -72,15 +75,17 @@ void test_aliatt( int H, int B, int S, int D)
     auto in_features = S;
     auto batch = B;
     auto out_features = D;
+        auto param_opts = OwnTensor::TensorOptions().with_device(Device::CPU).with_req_grad(true);
 
-        float scale = sqrtf(0.02f / in_features);
-    Tensor wq = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
-    Tensor wk = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
-    Tensor wv = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
 
-    auto Q = make_tensor(wq, "q");
-    auto K = make_tensor(wk, "k");
-    auto V = make_tensor(wv, "v");
+        float scale = sqrtf(0.02f / out_features);
+    // Tensor wq = OwnTensor::Tensor::randn(Shape{{batch, out_features, out_features}}, param_opts) * scale;
+    // Tensor wk = OwnTensor::Tensor::randn(Shape{{batch, out_features, out_features}}, param_opts) * scale;
+    // Tensor wv = OwnTensor::Tensor::randn(Shape{{batch, out_features, out_features}}, param_opts) * scale;
+
+    auto Q = ag::Value(std::make_shared<ag::Node>(Tensor::randn(Shape({B, D, D}), TensorOptions())* scale, ag::Op::Leaf, true, "X"));
+    auto K = ag::Value(std::make_shared<ag::Node>(Tensor::randn(Shape({B, D, D}), TensorOptions())* scale, ag::Op::Leaf, true, "X"));
+    auto V = ag::Value(std::make_shared<ag::Node>(Tensor::randn(Shape({B, D, D}), TensorOptions())* scale, ag::Op::Leaf, true, "X"));
     auto r = alibiatt(m, Q, K, V, H);
     
     auto w = sum(r);
@@ -384,7 +389,7 @@ void test_leakyrelu( int H, int B, int S, int D)
 
 
 
-void test_swiglu( int H, int B, int S, int D)
+void test_swiglu( int H, int B, int S, int D, int K)
 {
     Tensor X = Tensor::randn(Shape({B, S, D}), TensorOptions());
     ag::debug::print_tensor("Input SWIGLU", X);
@@ -394,25 +399,33 @@ void test_swiglu( int H, int B, int S, int D)
     auto in_features = S;
     auto batch = B;
     auto out_features = D;
+    auto hidden_features = K;
 
         float scale = sqrtf(0.02f / in_features);
 
-    Tensor w_tensor = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
-    Tensor b_tensor = OwnTensor::Tensor::zeros(Shape{{batch, 1, in_features}}, TensorOptions());
-    Tensor wa_tensor = OwnTensor::Tensor::randn(Shape{{batch, in_features, out_features}}, TensorOptions()) * scale;
-    Tensor ba_tensor = OwnTensor::Tensor::zeros(Shape{{batch, 1, in_features}}, TensorOptions());
+            auto param_opts = OwnTensor::TensorOptions().with_device(Device::CPU).with_req_grad(true);
+
+
+    Tensor w_tensor = OwnTensor::Tensor::randn(Shape{{batch, hidden_features, out_features}}, TensorOptions()) * scale;
+    Tensor b_tensor = OwnTensor::Tensor::zeros(Shape{{batch, 1, hidden_features}}, TensorOptions());
+    Tensor wa_tensor = OwnTensor::Tensor::randn(Shape{{batch, hidden_features, out_features}}, TensorOptions()) * scale;
+    Tensor ba_tensor = OwnTensor::Tensor::zeros(Shape{{batch, 1, hidden_features}}, TensorOptions());
+    Tensor wc_tensor = OwnTensor::Tensor::randn(Shape{{batch, out_features, hidden_features}}, TensorOptions()) * scale;
+    Tensor bc_tensor = OwnTensor::Tensor::zeros(Shape{{batch, 1, out_features}}, TensorOptions());
 
     auto W = make_tensor(w_tensor, "W");
     auto b = make_tensor(b_tensor, "b");
     auto Wa = make_tensor(wa_tensor, "Wa");
     auto ba = make_tensor(ba_tensor, "ba");
+    auto Wc = make_tensor(wc_tensor, "Wc");
+    auto bc = make_tensor(bc_tensor, "bc");
 
     ag::debug::print_tensor("Weight one", w_tensor);
     ag::debug::print_tensor("Weight onea", wa_tensor);
     
 
 
-    auto r = swiglu(m, W, b, Wa, ba);
+    auto r = swiglu(m, W, b, Wa, ba, Wc, bc);
     
     auto w = sum(r);
     ag::debug::print_tensor("Result Value SWIGLU", r.val());
@@ -429,6 +442,25 @@ void test_swiglu( int H, int B, int S, int D)
 }
 
 
+void test_rmsnorm( int H, int B, int S, int D)
+{
+    Tensor X = Tensor::randn(Shape({B, S, D}), TensorOptions());
+    ag::debug::print_tensor("Input RMSNorm", X);
+    auto m = ag::Value(std::make_shared<ag::Node>(X, ag::Op::Leaf, true, "X"));
+
+    // auto swag = ag::layer::RMSNorm();
+    auto w = realrms(m, 0.1);
+    
+    // auto w = sum(r);
+    ag::debug::print_tensor("Result Value RMSNorm", w.val());
+    backward(w);
+    ag::debug::print_tensor("Result Gradient RMSNorm", m.grad());
+    for(int i=0;i<10;i++){
+        forward(w);
+        backward(w);
+        ag::SGD(w);
+    }
+}
 
 int main(){
 
@@ -441,24 +473,26 @@ int main(){
 // test_aliatt(2, 4, 128, 1024);
 // test_aliatt(8, 16, 2048, 1024);
 
-test_parcon(2, 4, 2, 4);
-test_mish(2, 4, 2, 4);
-test_gaus(2, 4, 2, 4);
-test_silu(2, 4, 2, 4);
+// test_parcon(2, 4, 2, 4);
+// test_mish(2, 4, 2, 4);
+// test_gaus(2, 4, 2, 4);
+// test_silu(2, 4, 2, 4);
 
-test_gcu(2, 4, 2, 4);
-test_gelu(2, 4, 2, 4);
-test_sigmoid(2, 4, 2, 4);
+// test_gcu(2, 4, 2, 4);
+// test_gelu(2, 4, 2, 4);
+// test_sigmoid(2, 4, 2, 4);
 
-test_lisht(2, 4, 2, 4);
-test_relu(2, 4, 2, 4);
-test_softplus(2, 4, 2, 4);
-test_tanh(2, 4, 2, 4);
-test_leakyrelu(2, 4, 2, 4);
+// test_lisht(2, 4, 2, 4);
+// test_relu(2, 4, 2, 4);
+// test_softplus(2, 4, 2, 4);
+// test_tanh(2, 4, 2, 4);
+// test_leakyrelu(2, 4, 2, 4);
 
-// test_aliatt(2, 4, 2, 4);
+// test_aliatt(2, 4, 32, 128);
 // test_att(2, 4, 2, 4);
-test_swiglu(2, 4, 2, 4);
+test_swiglu(2, 4, 2, 4, 10);
+
+// test_rmsnorm(2, 4, 2, 4);
 
 return 0;
 
