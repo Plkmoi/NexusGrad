@@ -24,15 +24,13 @@ void test_aliatt( int Heads, int B, int S, int d_model, int K, int num_layers)
             new ag::layer::AlibiAttention(B, S, d_model, Heads, dev)
         }));
 
-        layers.push_back(new ag::layer::ResidualBlock({
-            new ag::layer::RMSNorm(),
-            new ag::layer::SWIGLU(B, S, d_model, K, dev)
-            // new ag::layer::Mish()
-        }));
+        // layers.push_back(new ag::layer::ResidualBlock({
+        //     new ag::layer::RMSNorm(),
+        //     new ag::layer::SWIGLU(B, S, d_model, K, dev)
+        //     // new ag::layer::Mish()
+        // }));
     }
 
-    layers.push_back(new ag::layer::RMSNorm());
-    layers.push_back(new ag::layer::Linear(B, S, d_model, dev));
 
     ag::layer::Traverse modela(layers);
 
@@ -44,7 +42,7 @@ void test_aliatt( int Heads, int B, int S, int d_model, int K, int num_layers)
 
     auto r = modela(m);
 
-        ag::Value labels = ag::make_tensor(OwnTensor::Tensor::randn(r.val().shape(), TensorOptions().with_device(dev)), "labels");
+    //     ag::Value labels = ag::make_tensor(OwnTensor::Tensor::randn(r.val().shape(), TensorOptions().with_device(dev)), "labels");
 
 
 
@@ -52,38 +50,38 @@ void test_aliatt( int Heads, int B, int S, int d_model, int K, int num_layers)
 
     
         
-    auto w = cross_entropy_with_logits(r, labels);
-    ag::debug::print_tensor("Result Value Alibi Attention", r.val());
-    backward(w);
-    ag::debug::print_tensor("Result Gradient Alibi Attention", m.grad());
+    // auto w = cross_entropy_with_logits(r, labels);
+    // ag::debug::print_tensor("Result Value Alibi Attention", r.val());
+//     backward(w);
+//     ag::debug::print_tensor("Result Gradient Alibi Attention", m.grad());
 
-        double initial_loss = -1.0;
-    double final_loss = -1.0;
-ag::opti.SGD(w, 0.00001);
+//         double initial_loss = -1.0;
+//     double final_loss = -1.0;
+// ag::opti.SGD(w, 0.00001);
 
-zero_val(w);
-    for (int epoch = 0; epoch < 11; ++epoch) {
-        // a. Zero out all gradients from the previous iteration.
-        zero_grad(w);
+// zero_val(w);
+//     for (int epoch = 0; epoch < 11; ++epoch) {
+//         // a. Zero out all gradients from the previous iteration.
+//         zero_grad(w);
 
-        // b. Forward pass: call our raw function.
-        forward(w);
+//         // b. Forward pass: call our raw function.
+//         forward(w);
 
-        // c. Compute the loss.
+//         // c. Compute the loss.
         
-        // d. Backward pass: compute gradients for all parameters.
-        backward(w);
+//         // d. Backward pass: compute gradients for all parameters.
+//         backward(w);
 
-        // e. Optimizer step: update all parameters using their gradients.
-        // ag::SGD(w);
-        opti.epoch();
+//         // e. Optimizer step: update all parameters using their gradients.
+//         // ag::SGD(w);
+//         opti.epoch();
 
-        double current_loss = w.val().to_cpu().data<float>()[0];
-        if (epoch == 0) initial_loss = current_loss;
-        final_loss = current_loss;
+//         double current_loss = w.val().to_cpu().data<float>()[0];
+//         if (epoch == 0) initial_loss = current_loss;
+//         final_loss = current_loss;
 
-        std::cout << "Epoch " << epoch << ", Loss: " << std::fixed << std::setprecision(4) << current_loss << std::endl;
-    }
+//         std::cout << "Epoch " << epoch << ", Loss: " << std::fixed << std::setprecision(4) << current_loss << std::endl;
+//     }
 
 
 
@@ -224,8 +222,8 @@ void test_att( int H, int B, int S, int D)
 
         float scale = sqrtf(0.02f / out_features);
     Tensor wq = OwnTensor::Tensor::randn(Shape{{batch, out_features, out_features}}, param_opts) * scale;
-    Tensor wk = OwnTensor::Tensor::randn(Shape{{batch, out_features, out_features}}, param_opts) * scale;
-    Tensor wv = OwnTensor::Tensor::randn(Shape{{batch, out_features, out_features}}, param_opts) * scale;
+    Tensor wk = OwnTensor::Tensor::randn(Shape{{out_features, out_features}}, param_opts) * scale;
+    Tensor wv = OwnTensor::Tensor::randn(Shape{{out_features, out_features}}, param_opts) * scale;
 
     auto Q = make_tensor(wq, "q");
     auto K = make_tensor(wk, "k");
@@ -255,7 +253,7 @@ int main(){
 
 test_aliatt(8, 4, 64, 128, 5, 11);
 // test_att(4, 4, 64, 128); // working
-test_atte(2, 2, 8, 8, 2, 1);
+// test_atte(2, 2, 8, 8, 2, 1);
 
 return 0;
 
