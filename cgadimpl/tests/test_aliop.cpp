@@ -203,7 +203,7 @@ for (int b = 0; b < r.val().shape().dims[0]; ++b) {
 
         double initial_loss = -1.0;
     double final_loss = -1.0;
-ag::opti.SGDm(w, 0.00001);
+ag::opti.SGD(w, 0.00001);
 
 zero_val(w);
     for (int epoch = 0; epoch < 11; ++epoch) {
