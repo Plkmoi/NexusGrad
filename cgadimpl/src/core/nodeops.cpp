@@ -12,7 +12,6 @@
 
 
 
-
 namespace ag {
 namespace detail {
 
